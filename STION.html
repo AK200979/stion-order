@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>STION陪玩平台</title>
+    <style>
+        * {margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+        body {background:#000;color:#fff;font-family:"Microsoft Yahei",Arial,sans-serif;}
+        .main-header {background:linear-gradient(135deg,#1a2a6c,#2c3e50);padding:20px 15px;text-align:center;font-size:22px;font-weight:bold;}
+        .btn-area {padding:15px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px;}
+        .func-btn {padding:15px;border:none;border-radius:8px;color:#fff;font-size:16px;font-weight:600;cursor:pointer;}
+        .btn-home {background:#0096ff;}
+        .btn-apply {background:#28a745;}
+        .btn-admin {background:#ffc107;color:#000;}
+        .btn-boss {background:#dc3545;}
+        .btn-audit {background:#6f42c1;}
+        .page {display:none;padding:0 15px;}
+        .page.active {display:block;}
+        .card {background:#1e1e1e;padding:20px;border-radius:8px;margin-bottom:20px;}
+        .card-title {font-size:18px;font-weight:bold;margin-bottom:15px;border-bottom:2px solid #0096ff;padding-bottom:8px;display:inline-block;}
+        .empty-tip {text-align:center;color:#999;padding:30px 0;font-size:15px;}
+        .form-item {margin-bottom:20px;}
+        .form-item label {display:block;margin-bottom:8px;font-size:15px;}
+        .form-item input {width:100%;padding:12px 15px;border:1px solid #333;border-radius:8px;background:#222;color:#fff;font-size:15px;}
+        .submit-btn {width:100%;padding:14px;border:none;border-radius:8px;background:#0096ff;color:#fff;font-size:16px;cursor:pointer;}
+        .data-table {width:100%;border-collapse:collapse;margin-top:10px;}
+        .data-table th,.data-table td {padding:12px 8px;text-align:center;border:1px solid #333;font-size:14px;}
+        .balance-box {text-align:center;padding:15px;background:#222;border-radius:8px;margin-bottom:20px;}
+        .balance-num {font-size:28px;color:#0096ff;font-weight:bold;}
+        .op-btn {padding:6px 12px;border:none;border-radius:5px;color:#fff;font-size:13px;cursor:pointer;margin:0 3px;}
+        .btn-pass {background:#28a745;}
+        .btn-reject {background:#dc3545;}
+        .btn-finish {background:#ffc107;color:#000;}
+        .modal {display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);justify-content:center;align-items:center;z-index:9999;}
+        .modal-content {background:#222;padding:25px;border-radius:8px;width:90%;max-width:350px;text-align:center;}
+        .modal-btn {padding:10px 25px;border:none;border-radius:8px;background:#0096ff;color:#fff;font-size:16px;cursor:pointer;margin-top:10px;}
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.15.0/dist/av-min.js"></script>
+</head>
+<body>
+    <div class="main-header">STION陪玩接单平台</div>
+    <div class="btn-area">
+        <button class="func-btn btn-home" onclick="showPage('home')">首页接单</button>
+        <button class="func-btn btn-apply" onclick="showPage('apply')">打手入驻</button>
+        <button class="func-btn btn-admin" onclick="showPage('admin')">打手后台</button>
+        <button class="func-btn btn-boss" onclick="showPage('boss')">老板下单</button>
+        <button class="func-btn btn-audit" onclick="openLogin()">管理员审核</button>
+    </div>
+
+    <!-- 首页 -->
+    <div class="page active" id="home">
+        <div class="card">
+            <div class="card-title">全网优质陪玩订单</div>
+            <div id="homeOrderList" class="empty-tip">暂无订单，等待老板发布~</div>
+        </div>
+    </div>
+
+    <!-- 打手入驻 -->
+    <div class="page" id="apply">
+        <div class="card">
+            <div class="card-title">打手入驻申请</div>
+            <form onsubmit="applyPlayer();return false;">
+                <div class="form-item">
+                    <label>打手昵称</label>
+                    <input type="text" id="nickname" required placeholder="输入昵称">
+                </div>
+                <div class="form-item">
+                    <label>擅长游戏</label>
+                    <input type="text" id="game" required placeholder="例：王者荣耀">
+                </div>
+                <div class="form-item">
+                    <label>接单价格(元/小时)</label>
+                    <input type="number" id="price" required placeholder="输入价格">
+                </div>
+                <div class="form-item">
+                    <label>提现账号</label>
+                    <input type="text" id="account" required placeholder="微信/支付宝">
+                </div>
+                <div class="form-item">
+                    <label>邀请码(STION)</label>
+                    <input type="text" id="inviteCode" required placeholder="输入邀请码">
+                </div>
+                <button type="submit" class="submit-btn">提交入驻</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 打手后台 -->
+    <div class="page" id="admin">
+        <div class="card">
+            <div class="card-title">我的接单记录</div>
+            <table class="data-table" id="myOrderTable">
+                <thead><tr><th>订单ID</th><th>名称</th><th>价格</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody><tr><td colspan="5" class="empty-tip">暂无接单记录</td></tr></tbody>
+            </table>
+        </div>
+        <div class="card">
+            <div class="card-title">发布订单</div>
+            <form onsubmit="publishOrder();return false;">
+                <div class="form-item">
+                    <label>订单标题</label>
+                    <input type="text" id="orderTitle" required placeholder="例：王者上分陪玩">
+                </div>
+                <div class="form-item">
+                    <label>对应游戏</label>
+                    <input type="text" id="orderGame" required placeholder="例：王者荣耀">
+                </div>
+                <div class="form-item">
+                    <label>接单价格</label>
+                    <input type="number" id="orderPrice" required placeholder="输入价格">
+                </div>
+                <button type="button" onclick="publishOrder()" class="submit-btn">发布订单</button>
+            </form>
+        </div>
+        <div class="card">
+            <div class="card-title">提现中心</div>
+            <div class="balance-box">
+                <div class="balance-num" id="balanceNum">¥0.00</div>
+            </div>
+            <form onsubmit="withdrawApply();return false;">
+                <div class="form-item">
+                    <label>提现金额</label>
+                    <input type="number" id="withdrawMoney" required placeholder="输入金额">
+                </div>
+                <div class="form-item">
+                    <label>提现账号</label>
+                    <input type="text" id="withdrawAccount" required placeholder="微信/支付宝">
+                </div>
+                <button type="submit" class="submit-btn">提交提现</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 老板下单 -->
+    <div class="page" id="boss">
+        <div class="card">
+            <div class="card-title">发布陪玩需求</div>
+            <form onsubmit="bossPublish();return false;">
+                <div class="form-item">
+                    <label>老板昵称</label>
+                    <input type="text" id="bossName" required placeholder="输入昵称">
+                </div>
+                <div class="form-item">
+                    <label>需要的游戏</label>
+                    <input type="text" id="bossGame" required placeholder="例：王者荣耀">
+                </div>
+                <div class="form-item">
+                    <label>预算价格</label>
+                    <input type="number" id="bossPrice" required placeholder="输入预算">
+                </div>
+                <button type="button" onclick="bossPublish()" class="submit-btn">发布需求</button>
+            </form>
+        </div>
+        <div class="card">
+            <div class="card-title">我的发单记录</div>
+            <table class="data-table" id="bossOrderTable">
+                <thead><tr><th>订单ID</th><th>游戏</th><th>预算</th><th>状态</th></tr></thead>
+                <tbody><tr><td colspan="4" class="empty-tip">暂无发单记录</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 管理员审核 -->
+    <div class="page" id="audit">
+        <div class="card">
+            <div class="card-title">提现申请审核</div>
+            <table class="data-table" id="auditTable">
+                <thead><tr><th>提现ID</th><th>打手</th><th>金额</th><th>账号</th><th>操作</th></tr></thead>
+                <tbody><tr><td colspan="5" class="empty-tip">暂无提现申请</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 管理员登录弹窗 -->
+    <div class="modal" id="loginModal">
+        <div class="modal-content">
+            <div class="card-title">管理员登录</div>
+            <form onsubmit="adminLogin();return false;">
+                <div class="form-item">
+                    <label>账号</label>
+                    <input type="text" id="adminUser" required placeholder="输入账号">
+                </div>
+                <div class="form-item">
+                    <label>密码</label>
+                    <input type="password" id="adminPwd" required placeholder="输入密码">
+                </div>
+                <button type="submit" class="submit-btn">登录</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提示弹窗 -->
+    <div class="modal" id="tipModal">
+        <div class="modal-content">
+            <div id="modalText">操作成功！</div>
+            <button class="modal-btn" onclick="closeModal()">确定</button>
+        </div>
+    </div>
+
+    <script>
+        // LeanCloud初始化（替换成你的App ID、App Key、服务器地址）
+        AV.init({
+          appId: "iE3NuwvBvQqtJjJgalaYKMNa-gzGzoHsz",
+          appKey: "RQv6FKgrXw9ahrLwrdxMV8fz",
+          serverURL: "https://ie3nuwvb.lc-cn-n1-shared.com"
+        });
+
+        // 云端存储核心函数
+        async function saveData(className, data) {
+          const Obj = AV.Object.extend(className);
+          const obj = new Obj();
+          return await obj.save(data);
+        }
+        async function getData(className) {
+          const query = new AV.Query(className);
+          return await query.find();
+        }
+        async function deleteData(className, objectId) {
+          const obj = AV.Object.createWithoutData(className, objectId);
+          return await obj.destroy();
+        }
+
+        // 全局数据
+        let player = null;
+        let balance = 0;
+        let isAdmin = false;
+        const INVITE_CODE = "STION";
+        const ADMIN_INFO = {user:"15200960071",pwd:"JTSW2009"};
+
+        // 页面切换
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            if(pageId === 'home') loadHomeOrders();
+            if(pageId === 'admin') loadMyOrders();
+            if(pageId === 'boss') loadBossOrders();
+            if(pageId === 'audit' && isAdmin) loadWithdraws();
+        }
+
+        // 弹窗操作
+        function showModal(text) {
+            document.getElementById('modalText').innerText = text;
+            document.getElementById('tipModal').style.display = 'flex';
+        }
+        function closeModal() {
+            document.getElementById('tipModal').style.display = 'none';
+        }
+        function openLogin() {
+            document.getElementById('loginModal').style.display = 'flex';
+        }
+        function closeLogin() {
+            document.getElementById('loginModal').style.display = 'none';
+        }
+
+        // 加载首页订单
+        async function loadHomeOrders() {
+            const orders = await getData('Orders');
+            const el = document.getElementById('homeOrderList');
+            if(orders.length === 0) {
+                el.innerHTML = '<div class="empty-tip">暂无订单，等待老板发布~</div>';
+                return;
+            }
+            let html = '';
+            orders.forEach(o => {
+                const data = o.toJSON();
+                html += `<div style="background:#222;padding:15px;border-radius:8px;margin-bottom:10px;">
+                    <p style="font-weight:bold;">${data.title}</p>
+                    <p style="color:#999;">游戏：${data.game}</p>
+                    <p style="color:#0096ff;">价格：¥${data.price}/小时</p>
+                    <button class="submit-btn" style="margin-top:10px;padding:8px;" onclick="takeOrder('${data.id}')">立即接单</button>
+                </div>`;
+            });
+            el.innerHTML = html;
+        }
+
+        // 打手入驻
+        async function applyPlayer() {
+            const inviteCode = document.getElementById('inviteCode').value.trim();
+            if(inviteCode !== INVITE_CODE) {
+                showModal('邀请码错误！正确码：STION');
+                return;
+            }
+            const playerObj = {
+                nickname: document.getElementById('nickname').value,
+                game: document.getElementById('game').value,
+                price: document.getElementById('price').value,
+                account: document.getElementById('account').value
+            };
+            await saveData('Player', playerObj);
+            player = playerObj;
+            document.getElementById('withdrawAccount').value = player.account;
+            showModal('入驻成功！');
+            showPage('admin');
+        }
+
+        // 发布订单
+        async function publishOrder() {
+            const title = document.getElementById('orderTitle').value.trim();
+            const game = document.getElementById('orderGame').value.trim();
+            const price = document.getElementById('orderPrice').value.trim();
+            if(!title || !game || !price) {
+                showModal('请填写完整订单信息！');
+                return;
+            }
+            const order = {
+                id: 'order_' + Date.now(),
+                title: title,
+                game: game,
+                price: Number(price)
+            };
+            await saveData('Orders', order);
+            showModal('订单发布成功！');
+            loadHomeOrders();
+            // 清空输入框
+            document.getElementById('orderTitle').value = "";
+            document.getElementById('orderGame').value = "";
+            document.getElementById('orderPrice').value = "";
+            showPage('home');
+        }
+
+        // 接单
+        async function takeOrder(orderId) {
+            if(!player) {
+                showModal('请先完成打手入驻！');
+                showPage('apply');
+                return;
+            }
+            const orders = await getData('Orders');
+            const order = orders.find(o => o.toJSON().id === orderId);
+            if(!order) {
+                showModal('订单不存在！');
+                return;
+            }
+            // 删除公共订单
+            await deleteData('Orders', order.id);
+            // 保存我的订单
+            const orderData = order.toJSON();
+            await saveData('MyOrders', {
+                id: 'my_' + Date.now(),
+                title: orderData.title,
+                game: orderData.game,
+                price: orderData.price,
+                status: '待完成'
+            });
+            showModal('接单成功！');
+            loadHomeOrders();
+            loadMyOrders();
+        }
+
+        // 加载我的订单
+        async function loadMyOrders() {
+            if(!player) return;
+            const myOrders = await getData('MyOrders');
+            const tbody = document.querySelector('#myOrderTable tbody');
+            if(myOrders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-tip">暂无接单记录</td></tr>';
+                return;
+            }
+            let html = '';
+            myOrders.forEach((o, i) => {
+                const data = o.toJSON();
+                html += `<tr>
+                    <td>${data.id}</td>
+                    <td>${data.title}</td>
+                    <td>¥${data.price}</td>
+                    <td style="color:${data.status==='待完成'?'#ffc107':'#28a745'}">${data.status}</td>
+                    <td>${data.status==='待完成'?`<button class="op-btn btn-finish" onclick="finishOrder('${o.id}',${data.price})">完成</button>`:'已结算'}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+            loadBalance();
+        }
+
+        // 完成订单
+        async function finishOrder(objectId, price) {
+            const myOrders = AV.Object.createWithoutData('MyOrders', objectId);
+            myOrders.set('status', '已完成');
+            await myOrders.save();
+            // 增加余额
+            balance += Number(price);
+            showModal(`订单完成！¥${price}已到账`);
+            loadMyOrders();
+        }
+
+        // 加载余额
+        function loadBalance() {
+            document.getElementById('balanceNum').innerText = `¥${balance.toFixed(2)}`;
+        }
+
+        // 提现申请
+        async function withdrawApply() {
+            if(!player) {
+                showModal('请先完成打手入驻！');
+                return;
+            }
+            const money = Number(document.getElementById('withdrawMoney').value);
+            if(money <=0 || money > balance) {
+                showModal('提现金额无效！');
+                return;
+            }
+            // 保存提现记录
+            await saveData('Withdraws', {
+                id: 'wd_' + Date.now(),
+                name: player.nickname,
+                money: money,
+                account: document.getElementById('withdrawAccount').value
+            });
+            // 扣余额
+            balance -= money;
+            showModal('提现申请提交成功，等待审核！');
+            loadBalance();
+            loadWithdraws();
+        }
+
+        // 老板发单
+        async function bossPublish() {
+            const name = document.getElementById('bossName').value.trim();
+            const game = document.getElementById('bossGame').value.trim();
+            const price = document.getElementById('bossPrice').value.trim();
+            if(!name || !game || !price) {
+                showModal('请填写完整需求信息！');
+                return;
+            }
+            const bossOrder = {
+                id: 'boss_' + Date.now(),
+                name: name,
+                game: game,
+                price: Number(price),
+                status: '待接单'
+            };
+            // 同步到公共订单
+            await saveData('Orders', {
+                id: bossOrder.id,
+                title: `${name}的${game}需求`,
+                game: game,
+                price: Number(price)
+            });
+            showModal('需求发布成功！');
+            loadBossOrders();
+            loadHomeOrders();
+            // 清空输入框
+            document.getElementById('bossName').value = "";
+            document.getElementById('bossGame').value = "";
+            document.getElementById('bossPrice').value = "";
+            showPage('home');
+        }
+
+        // 加载老板订单
+        async function loadBossOrders() {
+            const bossOrders = await getData('Orders');
+            const tbody = document.querySelector('#bossOrderTable tbody');
+            if(bossOrders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="empty-tip">暂无发单记录</td></tr>';
+                return;
+            }
+            let html = '';
+            bossOrders.forEach(o => {
+                const data = o.toJSON();
+                html += `<tr>
+                    <td>${data.id}</td>
+                    <td>${data.game}</td>
+                    <td>¥${data.price}</td>
+                    <td style="color:#ffc107;">待接单</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // 管理员登录
+        function adminLogin() {
+            const user = document.getElementById('adminUser').value;
+            const pwd = document.getElementById('adminPwd').value;
+            if(user === ADMIN_INFO.user && pwd === ADMIN_INFO.pwd) {
+                isAdmin = true;
+                closeLogin();
+                showPage('audit');
+                loadWithdraws();
+                showModal('管理员登录成功！');
+            } else {
+                showModal('账号密码错误！');
+            }
+        }
+
+        // 加载提现记录
+        async function loadWithdraws() {
+            const withdraws = await getData('Withdraws');
+            const tbody = document.querySelector('#auditTable tbody');
+            if(withdraws.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-tip">暂无提现申请</td></tr>';
+                return;
+            }
+            let html = '';
+            withdraws.forEach((w, i) => {
+                const data = w.toJSON();
+                html += `<tr>
+                    <td>${data.id}</td>
+                    <td>${data.name}</td>
+                    <td>¥${data.money}</td>
+                    <td>${data.account}</td>
+                    <td>
+                        <button class="op-btn btn-pass" onclick="passWithdraw('${w.id}')">通过</button>
+                        <button class="op-btn btn-reject" onclick="rejectWithdraw('${w.id}',${data.money})">拒绝</button>
+                    </td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // 审核通过
+        async function passWithdraw(objectId) {
+            await deleteData('Withdraws', objectId);
+            showModal('提现申请已通过！');
+            loadWithdraws();
+        }
+
+        // 审核拒绝
+        async function rejectWithdraw(objectId, money) {
+            await deleteData('Withdraws', objectId);
+            // 返还余额
+            balance += Number(money);
+            showModal('提现申请已拒绝，余额已返还！');
+            loadWithdraws();
+            loadBalance();
+        }
+
+        // 页面初始化
+        window.onload = async function() {
+            await loadHomeOrders();
+            document.getElementById('loginModal').addEventListener('click', function(e) {
+                if(e.target === this) closeLogin();
+            });
+        };
+    </script>
+</body>
+</html>
